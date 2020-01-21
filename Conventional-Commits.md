@@ -1,6 +1,7 @@
 ### Semantic Commit Message Format
 
 `<type>(<scope>): <subject>`
+
 `<scope>` is optional
 
 ### Example
