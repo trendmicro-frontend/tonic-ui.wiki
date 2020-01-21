@@ -14,16 +14,16 @@ feat: add hat wobble
 +-------> Type: chore, docs, feat, fix, refactor, style, or test.
 ```
 
-| Commit | Title | Description | Emoji | Release | Changelog |
+| Type | Title | Description | Emoji | Release | Changelog |
 |:-------|:------|:------------|:------|:-------|:-----------|
-| `feat` | Features | New feature for the user, not a new feature for build script | ✨ | `minor` | `true` |
-| `fix` | Bug Fixes | Bug fix for the user, not a fix to a build script | 🐛 | `patch` | `true` |
+| `feat` | Feature | New feature for the user, not a new feature for build script | ✨ | `minor` | `true` |
+| `fix` | Bug Fix | Bug fix for the user, not a fix to a build script | 🐛 | `patch` | `true` |
 | `docs` | Documentation | Changes to documentation | 📚 | `patch` if `scope` is `readme` | `true` |
-| `style` | Styles | Changes that do not affect the meaning of the code (white-space, formatting, missing semi-colons, etc) | 💎 | - | `true` |
-| `refactor` | Code refactoring | A code change that neither fixes a bug nor adds a feature | 📦 | - | `true` |
-| `perf` | Performance Improvements | A code change that improves performance | 🚀 | `patch` | `true` |
-| `test` | Tests | Adding missing tests or correcting existing tests | 🚨 | - | `true` |
-| `build` | Builds | Changes that affect the build system or external dependencies (example scopes: gulp, broccoli, npm) | 🛠 | `patch` | `true` |
-| `ci` | Continuous Integrations | Changes to our CI configuration files and scripts (example scopes: Travis, Circle, BrowserStack, SauceLabs) | ⚙️ | - | `true` |
-| `chore` | Chores | Other changes that don't modify src or test files | ♻️ | - | `true` |
-| `revert` | Reverts | Reverts a previous commit | 🗑 | - | `true` |
+| `style` | Style | Changes that do not affect the meaning of the code (white-space, formatting, missing semi-colons, etc) | 💎 | - | `true` |
+| `refactor` | Code Refactoring | A code change that neither fixes a bug nor adds a feature | 📦 | - | `true` |
+| `perf` | Performance Improvement | A code change that improves performance | 🚀 | `patch` | `true` |
+| `test` | Test | Adding missing tests or correcting existing tests | 🚨 | - | `true` |
+| `build` | Build | Changes that affect the build system or external dependencies (example scopes: gulp, broccoli, npm) | 🛠 | `patch` | `true` |
+| `ci` | Continuous Integration | Changes to our CI configuration files and scripts (example scopes: Travis, Circle, BrowserStack, SauceLabs) | ⚙️ | - | `true` |
+| `chore` | Chore | Other changes that don't modify src or test files | ♻️ | - | `true` |
+| `revert` | Revert | Reverts a previous commit | 🗑 | - | `true` |
