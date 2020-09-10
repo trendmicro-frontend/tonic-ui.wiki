@@ -7,7 +7,7 @@
 https://flow.org/en/docs/lang/types-and-expressions/#toc-soundness-and-completeness
 
 
-### Summary the disadvantages of typescript
+### Summary the disadvantages of typescript (half completeness)
 
 1. unsound make the runtime not secure for type
 
