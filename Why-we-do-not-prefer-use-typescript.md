@@ -4,6 +4,8 @@
 
 2. ```Soundness``` is the ability for a type checker to catch every single error that might happen at runtime. This comes at the cost of sometimes catching errors that will not actually happen at runtime.
 
+https://flow.org/en/docs/lang/types-and-expressions/#toc-soundness-and-completeness
+
 
 ### Summary the disadvantages of typescript
 
