@@ -1,0 +1,15 @@
+### Completeness and Soundness
+
+1. ```completeness``` is the ability for a type checker to only ever catch errors that would happen at runtime. This comes at the cost of sometimes missing errors that will happen at runtime.
+
+2. ```Soundness``` is the ability for a type checker to catch every single error that might happen at runtime. This comes at the cost of sometimes catching errors that will not actually happen at runtime.
+
+
+### Summary the disadvantages of typescript
+
+1. unsound make the runtime not secure for type
+
+2. not support runtime type checking
+
+3. ```any``` exists somewhere
+
