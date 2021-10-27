@@ -2,7 +2,7 @@
 
 ## Setup Environment Variables
 
-Go to **Project Settings > Environment Varibles**, and add `GH_TOKEN` variable using a generated personal access token.
+Go to **Project Settings > Environment Varibles**, and add `GH_TOKEN` variable using a personal access token. You should login GitHub using the `trendmicro-frontend-bot` account to generate the personal access token.
 
 https://app.circleci.com/settings/project/github/trendmicro-frontend/styled-ui/environment-variables
 
