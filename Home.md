@@ -1,11 +1,11 @@
 ## Current Roadmap
 
-### v0.x
+#### Work-in-Progress
 * `DatePicker` component ([PR #335](https://github.com/trendmicro-frontend/tonic-ui/pull/335))
 * Improve documentation ([PR #375](https://github.com/trendmicro-frontend/tonic-ui/pull/375))
 * Fix reported bugs and resolve critical issues
 
-### v1
+#### The v1 release will include the following changes:
 * Keep only named imports ([PR #285](https://github.com/trendmicro-frontend/tonic-ui/pull/285))
 * New transition effects for `Accordion`, `Drawer`, `Modal`, `Popover`, `Tooltip`, and `Menu` ([PR #297](https://github.com/trendmicro-frontend/tonic-ui/pull/297))
 * Add deprecation warning message for deprecated props ([PR #306](https://github.com/trendmicro-frontend/tonic-ui/pull/306))
