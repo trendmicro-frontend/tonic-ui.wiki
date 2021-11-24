@@ -2,10 +2,17 @@
 
 ```jsx
 import React, { forwardRef } from 'react';
+import { useComponentStyle } from './styles';
 
 const Component = forwardRef((props, ref) => {
+  const styleProps = useComponentStyle();
+
   return (
-    <Box ref={ref} />
+    <Box
+      ref={ref}
+      {...styleProps}
+      {...props}
+    />
   );
 });
 
@@ -18,6 +25,7 @@ or
 
 ```jsx
 import React, { forwardRef } from 'react';
+import { useComponentStyle } from './styles';
 
 const Component = forwardRef((
   {
@@ -27,10 +35,13 @@ const Component = forwardRef((
   },
   ref,
 ) => {
+  const styleProps = useComponentStyle();
+
   return (
     <Box
       ref={ref}
       onClick={onClick}
+      {...styleProps}
       {...rest}
     >
       {typeof children === 'function' ? children() : children}
