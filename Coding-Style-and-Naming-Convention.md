@@ -30,17 +30,16 @@ import { useComponentStyle } from './styles';
 const Component = forwardRef((
   {
     children,
-    onClick,
+    variant,
     ...rest
   },
   ref,
 ) => {
-  const styleProps = useComponentStyle();
+  const styleProps = useComponentStyle({ variant });
 
   return (
     <Box
       ref={ref}
-      onClick={onClick}
       {...styleProps}
       {...rest}
     >
