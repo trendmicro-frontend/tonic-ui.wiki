@@ -55,7 +55,13 @@ export default Component;
 
 ### The `variant` prop
 
-* `solid` means both the border and the background are filled.
-* `filled` means only the background is filled, except for the border.
+* `solid` means the background and the border are filled with the same color.
+   - `Alert`, `Badge`, `Divider`, `FlatButton`, `Tag`
+* `filled` means the background and the border are filled with different colors.
+   - `Input`, `Select`, `Textarea`
 * `outline` means only the border is filled.
+   - `Alert`, `FlatButton`, `Input`, `Select`, `Table`, `Textarea`
 * `unstyled` means no style is applied.
+   - `Input`, `Select`, `Textarea`
+* `default` means the component's default style.
+   - `Button`, `Table`
