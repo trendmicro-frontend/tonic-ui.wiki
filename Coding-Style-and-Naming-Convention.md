@@ -52,3 +52,10 @@ Component.displayName = 'Component';
 
 export default Component;
 ```
+
+### The `variant` prop
+
+* `solid` means both the border and the background are filled.
+* `filled` means only the background is filled, except for the border.
+* `outline` means only the border is filled.
+* `unstyled` means no style is applied.
