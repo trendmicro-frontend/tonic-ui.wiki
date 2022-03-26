@@ -25,6 +25,7 @@ or
 
 ```jsx
 import React, { forwardRef } from 'react';
+import runIfFn from '../utils/runIfFn';
 import { useComponentStyle } from './styles';
 
 const Component = forwardRef((
@@ -43,7 +44,7 @@ const Component = forwardRef((
       {...styleProps}
       {...rest}
     >
-      {typeof children === 'function' ? children() : children}
+      {runIfFn(children)}
     </Box>
   );
 });
