@@ -1,4 +1,4 @@
-### Basic component structure     
+### Basic Component
 
 ```jsx
 import React, { forwardRef } from 'react';
@@ -21,7 +21,7 @@ Component.displayName = 'Component';
 export default Component;
 ```
 
-or
+### Function as Child Component (FaCC)
 
 ```jsx
 import React, { forwardRef } from 'react';
@@ -46,6 +46,46 @@ const Component = forwardRef((
     >
       {runIfFn(children)}
     </Box>
+  );
+});
+
+Component.displayName = 'Component';
+
+export default Component;
+```
+
+### Context Provider
+
+```jsx
+import memoize from 'micro-memoize';
+import React, { forwardRef } from 'react';
+import runIfFn from '../utils/runIfFn';
+import { ComponentContext } from './context';
+import { useComponentStyle } from './styles';
+
+const getMemoizedState = memoize(state => ({ ...state }));
+
+const Component = forwardRef((
+  {
+    children,
+    variant,
+    ...rest
+  },
+  ref,
+) => {
+  const context = getMemoizedState({ variant });
+  const styleProps = useComponentStyle({ variant });
+
+  return (
+    <ComponentContext.Provider value={context}>
+      <Box
+        ref={ref}
+        {...styleProps}
+        {...rest}
+      >
+        {runIfFn(children, context)}
+      </Box>
+    </ComponentContext.Provider>
   );
 });
 
