@@ -94,6 +94,80 @@ Component.displayName = 'Component';
 export default Component;
 ```
 
+### Controlled and Uncontrolled Component
+
+```jsx
+import memoize from 'micro-memoize';
+import React, { forwardRef, useEffect, useReducer } from 'react';
+import runIfFn from '../utils/runIfFn';
+import { ComponentContext } from './context';
+import { useComponentStyle } from './styles';
+
+const getMemoizedState = memoize(state => ({ ...state }));
+
+const stateReducer = (prevState, nextState) => ({
+  ...prevState,
+  ...(typeof nextState === 'function' ? nextState(prevState) : nextState),
+});
+
+const Component = forwardRef((
+  {
+    children,
+    defaultValue = 0,
+    onChange,
+    value: valueProp,
+    variant,
+    ...rest
+  },
+  ref,
+) => {
+  const [state, setState] = useReducer(stateReducer, {
+    value: valueProp ?? defaultValue,
+  });
+
+  useEffect(() => {
+    if (valueProp !== undefined) {
+      setState({ value: valueProp });
+    }
+  }, [valueProp]);
+
+  const handleChange = (value) => {
+    if (valueProp !== undefined) {
+      setState({ value: valueProp });
+    } else {
+      setState({ value: value });
+    }
+
+    if (typeof onChange === 'function') {
+      onChange(value);
+    }
+  };
+
+  const styleProps = useComponentStyle({ variant });
+  const context = getMemoizedState({
+    onChange: handleChange,
+    value: state.value,
+    variant,
+  });
+
+  return (
+    <ComponentContext.Provider value={context}>
+      <Box
+        ref={ref}
+        {...styleProps}
+        {...rest}
+      >
+        {runIfFn(children, context)}
+      </Box>
+    </ComponentContext.Provider>
+  );
+});
+
+Component.displayName = 'Component';
+
+export default Component;
+```
+
 ### The `variant` prop
 
 * `solid` means the background and the border are filled with the same color.
