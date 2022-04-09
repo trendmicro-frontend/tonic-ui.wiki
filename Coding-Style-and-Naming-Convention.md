@@ -126,13 +126,15 @@ const Component = forwardRef((
   });
 
   useEffect(() => {
-    if (valueProp !== undefined) {
+    const isControlled = (valueProp !== undefined);
+    if (isControlled) {
       setState({ value: valueProp });
     }
   }, [valueProp]);
 
   const handleChange = (value) => {
-    if (valueProp !== undefined) {
+    const isControlled = (valueProp !== undefined);
+    if (isControlled) {
       setState({ value: valueProp });
     } else {
       setState({ value: value });
