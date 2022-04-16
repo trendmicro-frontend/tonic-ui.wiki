@@ -132,16 +132,14 @@ const Component = forwardRef((
     }
   }, [valueProp]);
 
-  const handleChange = (value) => {
+  const handleChange = (nextValue) => {
     const isControlled = (valueProp !== undefined);
-    if (isControlled) {
-      setState({ value: valueProp });
-    } else {
-      setState({ value: value });
+    if (!isControlled) {
+      setState({ value: nextValue });
     }
 
     if (typeof onChange === 'function') {
-      onChange(value);
+      onChange(nextValue);
     }
   };
 
