@@ -1,3 +1,13 @@
+# Yarn Package Manager
+
+https://yarnpkg.com/cli/set/version
+
+Download the most recent Yarn 3 build :
+
+```
+yarn set version 3.x
+```
+
 # CircleCI Setup Guide
 
 ## Setup Environment Variables
