@@ -24,8 +24,8 @@ export default Component;
 ### Function as Child Component (FaCC)
 
 ```jsx
+import { runIfFn } from '@tonic-ui/utils';
 import React, { forwardRef } from 'react';
-import runIfFn from '../utils/runIfFn';
 import { useComponentStyle } from './styles';
 
 const Component = forwardRef((
@@ -57,9 +57,9 @@ export default Component;
 ### Context Provider
 
 ```jsx
+import { runIfFn } from '@tonic-ui/utils';
 import memoize from 'micro-memoize';
 import React, { forwardRef } from 'react';
-import runIfFn from '../utils/runIfFn';
 import { ComponentContext } from './context';
 import { useComponentStyle } from './styles';
 
@@ -97,9 +97,9 @@ export default Component;
 ### Controlled and Uncontrolled Component
 
 ```jsx
+import { runIfFn } from '@tonic-ui/utils';
 import memoize from 'micro-memoize';
 import React, { forwardRef, useEffect, useReducer } from 'react';
-import runIfFn from '../utils/runIfFn';
 import { ComponentContext } from './context';
 import { useComponentStyle } from './styles';
 
