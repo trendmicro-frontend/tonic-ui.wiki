@@ -75,6 +75,9 @@ For the upcoming v2 major release, the main objective will be to remove deprecat
   - [ ] Deprecate `TableHeaderRow` and replace it with `TableRow`
   - [ ] Deprecate `TableHeaderCell` and replace it with`TableCell`
 * [ ] Move the `ref` prop to the outermost element for `Checkbox`, `Radio`, and `Switch` components
+  ```js
+  const combinedInputRef = useMergeRefs(ref, inputRef)
+  ```
 
 ### P3
 * [ ] Move `Calendar` and `DateInput` components from `@tonic-ui/react-lab` to `@tonic-ui/react`
