@@ -10,7 +10,7 @@ ssh-keygen -t ed25519 -C 'git@github.com:trendmicro-frontend/tonic-ui.git'
 
 This will generate two files: `~/.ssh/id_ed25519` (private key) and `~/.ssh/id_ed25519.pub` (public key).
 
-### 2. Configure `tonic-one` repository
+### 2. Configure `tonic-ui` repository
 
 1. Visit [tonic-ui](https://github.com/trendmicro-frontend/tonic-ui) repository
 2. Navigate to `Settings > Secrets and variables > Actions`
