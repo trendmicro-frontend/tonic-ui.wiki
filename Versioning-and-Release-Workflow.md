@@ -4,13 +4,13 @@ When you modify a package, consider not only the package itself but also any dep
 
 ```mermaid
 flowchart TD
-    utils["@tonic-one/utils"]
-    styled-system["@tonic-one/styled-system"]
-    react["@tonic-one/react"]
-    react-base["@tonic-one/react-base"]
-    react-hooks["@tonic-one/react-hooks"]
-    react-icons["@tonic-one/react-icons"]
-    theme["@tonic-one/theme"]
+    utils["@tonic-ui/utils"]
+    styled-system["@tonic-ui/styled-system"]
+    react["@tonic-ui/react"]
+    react-base["@tonic-ui/react-base"]
+    react-hooks["@tonic-ui/react-hooks"]
+    react-icons["@tonic-ui/react-icons"]
+    theme["@tonic-ui/theme"]
 
     styled-system -.-> utils
     react -.-> styled-system
@@ -24,7 +24,7 @@ flowchart TD
     react-icons -.-> react-base
 ```
 
-For example, if you add new functionality or enhancements to `@tonic-one/utils` that are used by `@tonic-one/styled-system`, `@tonic-one/react`, and `@tonic-one/react-base`, you should also bump the versions of those dependent packages — even if no direct code changes were made to them. This ensures that their dependencies are correctly updated and released.
+For example, if you add new functionality or enhancements to `@tonic-ui/utils` that are used by `@tonic-ui/styled-system`, `@tonic-ui/react`, and `@tonic-ui/react-base`, you should also bump the versions of those dependent packages — even if no direct code changes were made to them. This ensures that their dependencies are correctly updated and released.
 
 ### General Rule
 
@@ -34,16 +34,16 @@ For example, if you add new functionality or enhancements to `@tonic-one/utils` 
 
 ### Examples
 
-#### 1. Adding a new utility function in `@tonic-one/utils`
+#### 1. Adding a new utility function in `@tonic-ui/utils`
 
 ```mermaid
 flowchart TD
-    utils["**@tonic-one/utils**<br/>minor"]
-    styled-system["**@tonic-one/styled-system**<br/>patch"]
-    react["**@tonic-one/react**<br/>patch"]
-    react-base["**@tonic-one/react-base**<br/>patch"]
-    react-hooks["@tonic-one/react-hooks<br/>no change"]
-    react-icons["**@tonic-one/react-icons**<br/>patch"]
+    utils["**@tonic-ui/utils**<br/>minor"]
+    styled-system["**@tonic-ui/styled-system**<br/>patch"]
+    react["**@tonic-ui/react**<br/>patch"]
+    react-base["**@tonic-ui/react-base**<br/>patch"]
+    react-hooks["@tonic-ui/react-hooks<br/>no change"]
+    react-icons["**@tonic-ui/react-icons**<br/>patch"]
 
     styled-system -->|✅ imports from| utils
     react -.->|⛓️‍💥 depends on| utils
@@ -58,31 +58,31 @@ flowchart TD
 
 ```yaml
 ---
-"@tonic-one/react": patch
-"@tonic-one/react-base": patch
-"@tonic-one/react-icons": patch
-"@tonic-one/styled-system": patch
-"@tonic-one/utils": minor
+"@tonic-ui/react": patch
+"@tonic-ui/react-base": patch
+"@tonic-ui/react-icons": patch
+"@tonic-ui/styled-system": patch
+"@tonic-ui/utils": minor
 ---
 
 feat(utils): add a lodash-compatible `get` function
 ```
 
-* `@tonic-one/utils` gets a `minor` bump for the new feature.
+* `@tonic-ui/utils` gets a `minor` bump for the new feature.
 * Dependent packages receive `patch` bumps to incorporate the updated version.
-* `@tonic-one/react` and `@tonic-one/react-base` were not changed directly, but they rely on `@tonic-one/styled-system`, which depends on `@tonic-one/utils`.
+* `@tonic-ui/react` and `@tonic-ui/react-base` were not changed directly, but they rely on `@tonic-ui/styled-system`, which depends on `@tonic-ui/utils`.
 * Other packages remain unaffected, as they do not use the new utility function.
 
-#### 2. Fixing a bug in `@tonic-one/utils`
+#### 2. Fixing a bug in `@tonic-ui/utils`
 
 ```mermaid
 flowchart TD
-    utils["**@tonic-one/utils**<br/>patch"]
-    styled-system["**@tonic-one/styled-system**<br/>patch"]
-    react["**@tonic-one/react**<br/>patch"]
-    react-base["**@tonic-one/react-base**<br/>patch"]
-    react-hooks["@tonic-one/react-hooks<br/>no change"]
-    react-icons["**@tonic-one/react-icons**<br/>patch"]
+    utils["**@tonic-ui/utils**<br/>patch"]
+    styled-system["**@tonic-ui/styled-system**<br/>patch"]
+    react["**@tonic-ui/react**<br/>patch"]
+    react-base["**@tonic-ui/react-base**<br/>patch"]
+    react-hooks["@tonic-ui/react-hooks<br/>no change"]
+    react-icons["**@tonic-ui/react-icons**<br/>patch"]
 
     styled-system -->|✅ imports from| utils
     react -->|✅ imports from| utils
@@ -97,17 +97,17 @@ flowchart TD
 
 ```yaml
 ---
-"@tonic-one/react": patch
-"@tonic-one/react-base": patch
-"@tonic-one/react-icons": patch
-"@tonic-one/styled-system": patch
-"@tonic-one/utils": patch
+"@tonic-ui/react": patch
+"@tonic-ui/react-base": patch
+"@tonic-ui/react-icons": patch
+"@tonic-ui/styled-system": patch
+"@tonic-ui/utils": patch
 ---
 
 fix(utils): correct behavior of `merge` function
 ```
 
-* `@tonic-one/utils` receives a patch for the bug fix.
+* `@tonic-ui/utils` receives a patch for the bug fix.
 * Dependent packages receive `patch` bumps to include the fixed version.
 * Other packages remain unaffected, as they do not rely on the `merge` function.
 
