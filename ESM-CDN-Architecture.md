@@ -1,239 +1,75 @@
-# Tonic UI：ESM CDN 架構與完整 Release Plan
+# Tonic UI：CDN 優先與 Local Fallback 架構
 
 日期：2026-10-08  
-狀態：設計與執行計畫。本文件定義 Tonic UI 使用公開 esm.sh 的架構、跨應用共用依賴規則與 runtime release contract。
+範圍：Tonic UI 使用公開 esm.sh，應用預設以 Vite 或 Webpack 建置。本頁只記錄這個方案的選擇方式；不重複通用的依賴治理與 Release plan。
 
-> 文件入口：[Tonic UI 架構與 release plan](ESM-CDN-Architecture) · [Tonic UI 公開 CDN 部署](Tonic-UI-Public-ESM-Deployment)
+> 文件入口：[Tonic UI CDN-first 架構](ESM-CDN-Architecture) · [Vite／Webpack 設定與部署](Tonic-UI-Public-ESM-Deployment)
 
-## 結論與範圍
+## 選定方案
 
-Tonic UI 直接使用公開 `https://esm.sh`。已發布的 npm packages 可先驗證瀏覽器載入與依賴共用，不需先維運 server。
+同一份應用原始碼、lockfile 與 production 設定，產生兩份 app build：
 
-Tonic UI repository 為 `trendmicro-frontend/tonic-ui`；實際 npm 套件為 `@tonic-ui/react`、`@tonic-ui/react-icons` 等，不是 `@trendmicro-frontend/tonic-ui`。
+| 產物 | Tonic UI／React／Emotion 的來源 | 用途 |
+|---|---|---|
+| CDN build | 保留 ESM external imports；由固定版本 import map 指向公開 esm.sh | 對應版本已驗證且可載入時，優先使用 |
+| Local build | 從已安裝的 npm dependencies 打包進同源產物 | 沒有對應 CDN release，或 CDN 模組載入失敗時使用 |
 
-本計畫涵蓋：套件建置、ESM 轉換、CDN 配送、import map、應用整合、驗收、發布與回退。不涵蓋將所有 CLI、MCP 或其他 Node-only packages 改為 browser packages。
+Local 是正常 production build，不是另一個 CDN URL。只設 external 不會自動留下可用的 local 副本；兩份產物都要建置與部署。
 
-本頁定義 Tonic UI 的 runtime release contract；實際拓撲、設定、建置、上線與回退步驟見 [Tonic UI 公開 CDN 部署](Tonic-UI-Public-ESM-Deployment)。
-
-### 成功條件
-
-- Tonic UI 能透過公開 esm.sh 在瀏覽器顯示元件，且 hooks、theme、互動正常。
-- 同一 document 的共用 React、React DOM、Emotion 與 provider/context 模組具有一致 module identity。
-- Production 使用固定 runtime release；完整可達依賴圖沒有浮動版本解析。
-- 新 release 可在不移除舊產物的情況下切換與回退。
-- 建置失敗或缺少 import mapping 等情況會阻止發布，而不是使用假資料或自動切換其他 CDN。
-
-## 共用 release 流程
+## Tonic UI 配送與選擇
 
 ```mermaid
 flowchart LR
-    Roots["選定根套件與 exact versions"]
-    Lock["依賴解析／Peer 檢查<br/>Runtime Lock"]
-    Build["選定配送來源<br/>取得實際 ESM 產物"]
-    Graph["完整 Module Graph<br/>Import Map／Hashes"]
-    Verify["預熱／瀏覽器／負向驗證"]
-    Release["不可變 Runtime Release"]
-    App["各應用固定選用版本"]
+    Source["相同 App Source／Lockfile"]
+    Bundler["Vite 或 Webpack"]
+    CDNBuild["CDN App Build<br/>External imports"]
+    LocalBuild["Local App Build<br/>完整 bundled dependencies"]
+    Registry["公開 npm Registry"]
+    ESM["公開 esm.sh<br/>固定版本 ESM"]
+    Manifest["同源 runtime manifest<br/>配對版本／產物 URL／import map"]
+    Loader["同源 Bootstrap<br/>App mount 前選擇"]
+    Available{"有對應且已驗證的<br/>CDN descriptor？"}
+    App["Mount 選定的 App"]
+    Reload["CDN 載入失敗<br/>重新載入並強制 local"]
 
-    Roots --> Lock --> Build --> Graph --> Verify --> Release --> App
+    Source --> Bundler
+    Bundler --> CDNBuild
+    Bundler --> LocalBuild
+    Registry --> ESM
+    ESM --> CDNBuild
+    Manifest --> Loader
+    Loader --> Available
+    Available -->|"有，先嘗試 CDN"| CDNBuild
+    Available -->|"沒有，直接 local"| LocalBuild
+    CDNBuild -->|"載入成功"| App
+    CDNBuild -->|"載入失敗／超時"| Reload
+    Reload --> LocalBuild
+    LocalBuild --> App
 ```
 
-Tonic UI 的配送拓撲與操作命令見部署文件；各應用共用的是依賴 contract、graph audit 與 release gates。
+兩份 app build、bootstrap、runtime manifest 由既有產品的 static hosting／app server 配送；不需要自行部署 esm.sh server。
 
-## 「共用」的邊界
+## 「對應版本存在」的判定
 
-| 目標 | 能否達成 | 必要條件 |
-|---|---|---|
-| CDN edge 快取共用 | 可以 | 相同 URL、版本、建置參數與正確 cache key |
-| 跨網站瀏覽器 HTTP cache 共用 | 不保證 | 瀏覽器會依網站等資訊分割 cache |
-| 同一 document 的 runtime 共用 | 可以 | 相同 module identity，且沒有被另一個 bundle 再包入 |
-| 不同 iframe／JavaScript realm 的實例共用 | 不直接共用 | 各 realm 有自己的模組實例；可共享配送，不代表共享 React context |
+- 以應用 lockfile 對應的 exact versions 配對 CDN map；不得因為某個版本可載入，就自動升級或降級。
+- 發布時確認產品實際使用的 Tonic UI、React、React DOM、Emotion 與 subpaths 可解析，並保存該 app build 的 CDN descriptor。
+- 未驗證、沒有該版本或不符合配對版本時，descriptor 的 `cdn` 設為 `null`；該 app release 仍可使用已驗收的 local build。
+- 只取得 `@tonic-ui/react@版本` 的 HTTP 200 不足以判定可用。Browser 必須成功載入對應 app entry 的實際模組圖；遞迴依賴、CORS 或 module linking 失敗也算 CDN 載入失敗。
+- 預設不在每次頁面載入時查詢 `latest` 或掃描其他版本；browser 只嘗試這次 app release 配對且已核准的 CDN descriptor。
 
-CDN 共用不等於 React singleton，也不等於跨網站零下載。Chrome 的 HTTP cache partitioning 說明見[官方文件](https://developer.chrome.com/blog/http-cache-partitioning)。
+## Fallback 邊界
 
-## 依賴與版本策略
+1. 沒有 CDN descriptor：直接載入 local，不發送 CDN module requests。
+2. 有 descriptor：先安裝 import map，再載入 CDN-mode app entry；成功後才 mount app。
+3. CDN 模組載入失敗或超出載入時間：保留錯誤，使用 `__runtime=local` 重新載入同一頁面，再載入完整 local app。
+4. 已強制 local 的頁面不再嘗試 CDN，避免重載循環；再次開啟沒有此參數的 URL 才恢復 CDN-first。產品 route 必須保留這個 bootstrap 參數。
+5. Local 產物失敗：顯示啟動錯誤，不再切回 CDN。
+6. App mount／執行期錯誤：不當成 CDN 不存在，不做自動 fallback。
 
-### PoC 與 production 分開處理
+Fallback 是整份 app 的切換，不是逐套件替換 React／Emotion／Tonic UI。不在同一 document 中更換已生效的 import map，也不在 app mount 後自動混載兩組 runtime。CDN 預載不在 bootstrap 決定之前執行。
 
-| 階段 | 策略 | 邊界 |
-|---|---|---|
-| Tonic UI PoC | 指定 `external=react,react-dom,@emotion/react,@emotion/styled`，手動固定 shared peers | 可快速驗證；其餘遞迴依賴仍由 esm.sh 解析，不是完整 lock |
-| Production | external-all 加完整、產生式 import map | runtime release 管理全部可達依賴與 subpaths；第三方多版本使用 scopes |
+重新載入會丟失尚未持久化的頁面狀態。因此本例只處理啟動期的模組載入；後續 lazy route 若需要同樣的 fallback，必須在該 route 的 loading boundary 明確處理、保留必要狀態，再進行整頁切換。本例不宣稱已涵蓋所有懶載入路徑。
 
-不要把下面的 PoC HTML 直接當成 production release。
+## 建置與操作文件
 
-### Production external-all
-
-範例入口：
-
-```text
-https://esm.sh/*@tonic-ui/react@3.0.0-alpha.1?target=es2022
-```
-
-`*` 使套件依賴保留 bare imports。每個相依套件也必須採用受控建置策略；只將最上層入口設為 external-all，不能保證整張圖沒有浮動解析。
-
-import map 必須涵蓋實際發生的 imports，例如：
-
-- `react`、`react/jsx-runtime`、`react-dom`、`react-dom/client`。
-- `@emotion/react`、`@emotion/react/jsx-runtime`、`@emotion/styled`。
-- Tonic UI runtime packages 與其可用 subpaths。
-- `@tonic-ui/react-base/internal`、`@tonic-ui/utils/internal`。
-- `react-focus-lock/dist/cjs` 等第三方 subpaths。
-
-development 使用獨立 map，包含需要的 `jsx-dev-runtime` 等項目；不得混入 production 模組圖。
-
-**固定入口版本不等於固定完整依賴圖。** 實際檢查 `@tonic-ui/react@3.0.0-alpha.1` 的一般輸出，仍包含 `@tonic-ui/react-base@^3.0.0-alpha.1`、`react-transition-group@4.x` 等範圍。
-
-### Module identity invariant
-
-同一 document 的共用 React、React DOM、Emotion 與 Tonic provider/context 必須解析到同一組模組。版本號相同，但 URL、external 參數或建置模式不同，仍可能產生不同實例。
-
-- 同頁面若同時使用公開 CDN 與 self-hosted CDN，不要從兩個 origin 各載一份共用 runtime。
-- Context-bearing packages 不應以 scopes 切成多個不相容實例；需要不同 React major 時，改用獨立 realm 隔離。
-- 不使用 `standalone` 大包作為 singleton 管理方式。
-
-## Production runtime release 的建置計畫
-
-以下是需要實作的 release pipeline contract，不宣稱 repository 已有完整 graph generator。現有 esm.sh CLI 文件標示仍在開發；不可未驗證就把 `add`／`tidy` 當成 production lock generator。
-
-### 發布產物
-
-每個 release 至少保存：
-
-| 產物 | 必要內容 |
-|---|---|
-| `runtime-lock.json` | exact package versions、registry tarball integrity、dependency／peer edges、subpaths、target、build mode、builder provenance |
-| `importmap.json` | 完整 imports、必要的 scopes；每個值指向受控 exact-version module URL |
-| `graph.json` | 可達 modules、最終 URL、content hash、static／literal dynamic import edges、需配送的資產 |
-| `verification.json` | 瀏覽器、build、負向驗證結果；release gate 是否通過 |
-
-所有檔案以不可變 release ID 保存，例如 `runtime-2026-10-08-001`。此 ID 是應用發布系統的命名方式，不是 esm.sh 內建 API。
-
-### Pipeline 步驟與演算法
-
-1. **選定根套件。** 包含應用真正使用的 Tonic entry、React、Emotion 與直接使用的 icons／hooks／其他元件套件；指定 exact versions。
-2. **解析 package graph。** 在獨立 release workspace 使用 lockfile 解析 registry metadata、dependencies、peerDependencies、optional/browser 條件與 subpaths；不可直接將 workspace source graph 當成發布後 npm graph。
-3. **解決版本衝突。** React／Emotion／context-bearing packages 使用相容的一組實例。純第三方套件允許多版本時，以 importing package 的 CDN path 作為 scopes；不相容 shared peers 直接 fail。
-4. **產生 module URLs。** 固定 origin、target、production/dev 與 external-all 模式；明確列出已使用的 subpaths，避免手寫 trailing-slash prefix 遺失 query semantics。
-5. **取得並解析轉換結果。** 從 entry wrapper 遍歷 final module、static imports、`export ... from`、literal dynamic imports。使用 ESM parser，不用 regex 當正式 import parser。
-6. **用瀏覽器 import-map 規則驗證每條 edge。** bare specifier 必須由 imports／scopes 解出。映射不能指向錯版本。發現 range URL、非核准 host 或第二份 shared module 時 fail。
-7. **處理無法靜態閉合的依賴。** 非 literal dynamic imports、workers、WASM、CSS 與資產需明確列入 inventory 並執行相對應的 scenario；未完成驗證，不得宣稱 graph 已完整預熱。
-8. **預熱所有可達 URLs。** GET 實際產物，不只 HEAD 或 entry wrapper；檢查 status、MIME、ESM 解析與錯誤模組。HTTP 200 仍可能是包含錯誤的 JS，不能單靠 status 判定成功。
-9. **計算 hash 並保存證據。** 保存 final URL 與 bytes hash；對已有 immutable URL 不允許默默替換 bytes。Browser integrity 支援需另驗證，不能假設一個頂層 SRI 自動保護整張 graph。
-10. **執行[共用 release gates](https://github.com/trendmicro-frontend/tonic-ui/wiki/ESM-CDN-Architecture)驗收。** 全部 release gates 通過後才交給既有應用發布系統，更新各產品選用的 release ID。
-
-第一版 generator 的範圍應限於選定產品的實際 runtime graph；不是建立任意 npm package 的通用 dependency platform。未涵蓋的 root entry 應拒絕，不應用假成功掩蓋。
-
-## 應用與 micro-frontend 整合
-
-### 應用建置
-
-一般應用仍在本地編譯 TS／JSX；CDN 處理的是共用 package，不是應用原始碼。npm dev/type dependencies 可留在工作區，但版本必須與 runtime release 對齊。
-
-Bundler 必須將所有選定的 shared packages 與 subpaths 設為 external。以 Rollup／Vite production build 為例，external predicate 的邏輯應為：
-
-```js
-const sharedPackages = [
-  'react',
-  'react-dom',
-  '@emotion/react',
-  '@emotion/styled',
-  '@tonic-ui/react',
-];
-
-const isSharedExternal = id => sharedPackages.some(
-  name => id === name || id.startsWith(`${name}/`)
-);
-```
-
-把這個 predicate 整合進既有 `rollupOptions.external`，不要覆蓋原有 external 規則。若應用直接使用其他 Tonic packages，將其加入 release contract 與 external 清單。
-
-Production external 設定不代表 Vite dev dependency optimizer 或 HMR 自動相容。開發環境可先使用本地 dependencies；但 staging 必須以 production build 執行完整 CDN 驗收。
-
-### Import map 載入
-
-- 在第一個 application module 與相關 modulepreload 之前插入完整 import map。
-- Native import map 使用 inline JSON；不能假設 `<script type="importmap" src="...">` 可直接載入外部 map。
-- 建議由應用 build 或 server template 讀取選定的 `importmap.json`，安全序列化到 HTML；採用平台標準 HTML escaping，不直接拼接不可信 JSON。
-- 一個 document 由 shell 管理統一 map；remote 不各自替換 shared React URL。
-- Map 發布不會熱替換已載入的 ESM；release 切換與回退要更新 HTML 並重新載入。
-
-### CSS 與 SSR
-
-Emotion 的 CSS 主要在 runtime 注入；若應用使用 CacheProvider，provider/cache ownership 必須明確。SSR 需對齊 server package versions、Emotion cache key、theme 與 browser release，並驗證 hydration。fonts、global CSS、images 與其他 assets 不會因 JS 可 import 就自動驗收完成。
-
-## 完整執行 plan 與 release gates
-
-| 階段 | 工作與交付物 | 驗收／退出條件 |
-|---|---|---|
-| P0：定義邊界 | 盤點 Tonic UI roots、shared peers、browser exports、資產與 SSR | 固定版本與可達依賴已確認；非 browser package 不混入方案 |
-| P1：Tonic UI public PoC | 使用[Tonic UI 公開 CDN 設定文件](https://github.com/trendmicro-frontend/tonic-ui/wiki/Tonic-UI-Public-ESM-Deployment) HTML；記錄 module graph 與 UI 結果 | Button click、provider、Emotion 正常；無 unresolved imports／hook errors |
-| P2：應用整合 | 改用 production external build；測試 shell 與兩個 remotes | 共用 module identity；remote 升降載與 theme 切換正常 |
-| P3：鎖定與發布工具 | 實作[共用 runtime release 建置計畫](https://github.com/trendmicro-frontend/tonic-ui/wiki/ESM-CDN-Architecture) generator、完整 map、graph audit 與預熱 | 無浮動解析、缺 mapping、非核准 host 或 peer conflict；負向 gates 可確實阻止發布 |
-| P4：發布前驗證 | 預熱所有可達 module URLs，執行功能及負向驗證 | 完整 graph、資產與必要 scenario 通過；HTTP 200 不代替 UI 驗收 |
-| P5：Production readiness | 應用載入效能、告警、CSP、SSR（如有）與回退演練 | staging 的 production build 通過；回退可恢復舊版 app build 與 map |
-| P6：產品導入 | 產品固定選用已驗證 release，逐一 rollout | 選定頁面與跨產品配送觀察通過；舊 release 保留 |
-
-P1 可先驗證公開 CDN 載入。正式發布前必須完成 P3 的完整 graph／map 與 P4、P5 的驗證；不以 PoC 成功代替 production readiness。
-
-### 必要的功能驗證
-
-- Button／input 互動與 hooks 更新，不只檢查元素存在。
-- Theme／color mode 切換、provider 值，以及 Emotion styles。
-- Modal／portal、keyboard focus、focus lock 與退出後的 focus restoration。
-- 選定應用需要的 icons、transitions、assets 與 dynamic imports。
-- 同頁面 shell 和兩個 remotes 的 shared runtime；若 iframe 隔離，明確記錄並非實例共用。
-- SSR hydration 與 console mismatch（如使用 SSR）。
-
-### 必要的負向驗證
-
-- 移除一條實際使用的 mapping：release gate 必須失敗。
-- 指定不存在版本或無法取得的 tarball：不得發布新的 map。
-- 引入 range URL、未核准 host 或不相容 shared peer：graph audit 必須失敗。
-- 新增不在已核准 graph 中的 import：audit 必須失敗，不允許隱含的浮動版本解析。
-- 發布前模擬 CDN module 載入失敗：驗收必須失敗，且不得更新 production map。
-
-### 營運與證據
-
-監測應用的 module 載入與渲染錯誤、載入延遲、下載量，以及 release CI 的解析／預熱失敗。公開 esm.sh 的 origin build queue、CPU、RAM、disk 與 edge hit ratio 不由產品管理；不要把無法取得的服務端指標列為已建立的監測。先量測應用 baseline，再制定效能與告警門檻。
-
-保存 browser/network 證據、build logs 與 artifact hashes；不要在 logs 或 report 中保存 secrets。
-
-## 發布、升級與回退
-
-1. 在 staging 產生新 release；不要修改 production 已使用的 map 或 module bytes。
-2. 完成全部 gates，保留 source、builder provenance、設定與驗證結果。
-3. 經既有核准程序發布 map 與產物；各應用選用新的 release ID。
-4. 觀察產品行為與載入錯誤，失敗則切回舊 release 並重新載入頁面。
-5. 保留舊 map、modules、資產與 app build；不要用 purge 當正常升級流程。
-
-公開 esm.sh 的 builder 升級不由產品管理。保存 module URL 與 hash，在 staging 重新取得產物並驗證；若內容改變，不宣稱舊 URL 保證 byte-level 可重現，也不跳過功能驗收。
-
-保存 app build、import maps、lock、graph 與驗證證據，以支援回退。公開 CDN 的長期產物保留不由產品控制；如需獨立 SLA 或受控產物保留，另行評估配送方案。
-
-## 目前已知證據與尚未執行項目
-
-### 已確認
-
-- 本地 `packages/react/package.json` 為 `@tonic-ui/react@3.0.0-alpha.1`，有 ESM／CJS／types，並宣告 React／Emotion peers。
-- npm registry 存在該固定版本。
-- 公開 esm.sh 的 selective-external 與 external-all 入口均回傳 HTTP 200。
-- 取得的實際 module 保留 `Button` 與 `TonicProvider` exports。
-- external-all 的實際輸出保留 bare imports，包含 Emotion JSX runtime 與 Tonic internal subpaths。
-- 公開 CDN HTML 已在真實瀏覽器執行：Button 點擊由 0 變 1，觀察到 Emotion style element；該次修正後頁面無 browser error。已記錄必要的 styled subpath 與 focus-lock ESM routing，詳見 Tonic UI 文件。
-
-### 不代表已完成
-
-- 本文不代表已完成完整 graph generator、production bundler cutover、完整功能、負載或 SSR 驗收。
-- Public esm.sh HTTP／module 檢查不能替代完整瀏覽器功能與 release gates。
-- 所有操作命令是供執行計畫使用；涉及安裝、套件發布、外部設定或部署時，需依既有授權程序執行。
-
-## 參考資料
-
-- [esm.sh 使用方式與 import maps](https://github.com/esm-dev/esm.sh#using-import-maps)
-- [本 checkout 的 esm.sh README](https://github.com/esm-dev/esm.sh/blob/main/README.md)
-- [esm.sh CLI 狀態與使用方式](https://github.com/esm-dev/esm.sh/blob/main/cli/README.md)
-- [Tonic UI repository](https://github.com/trendmicro-frontend/tonic-ui)
-- [Tonic UI package metadata](https://registry.npmjs.org/@tonic-ui%2freact/3.0.0-alpha.1)
-- [Native import map 規則](https://developer.mozilla.org/en-US/docs/Web/HTML/Element/script/type/importmap)
-- [Chrome HTTP cache partitioning](https://developer.chrome.com/blog/http-cache-partitioning)
+[Vite／Webpack 設定與部署](Tonic-UI-Public-ESM-Deployment)包含兩份 build 的設定、manifest 產生方式、bootstrap 範例與實際 smoke 結果。通用的版本治理、發布審批與完整產品驗收沿用既有流程，不在本頁建立另一套重複 plan。
