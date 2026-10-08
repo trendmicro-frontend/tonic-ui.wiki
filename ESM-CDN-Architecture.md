@@ -3,7 +3,7 @@
 日期：2026-10-08  
 狀態：設計與執行計畫。Tonic UI 與 Tonic One 各自部署；本文件只集中共用規則，不要求兩者使用同一個 server。
 
-> 文件入口：[共用架構與 release plan](https://github.com/trendmicro-frontend/tonic-ui/wiki/ESM-CDN-Architecture) · [Tonic UI 公開 CDN 部署](https://github.com/trendmicro-frontend/tonic-ui/wiki/Tonic-UI-Public-ESM-Deployment) · [Tonic One 自架部署](https://github.com/trendmicro-frontend/tonic-ui/wiki/Tonic-One-Self-Hosted-ESM-Deployment)
+> 文件入口：[共用架構與 release plan](ESM-CDN-Architecture) · [Tonic UI 公開 CDN 部署](Tonic-UI-Public-ESM-Deployment) · [Tonic One 自架部署](Tonic-One-Self-Hosted-ESM-Deployment)
 
 ## 結論與範圍
 
