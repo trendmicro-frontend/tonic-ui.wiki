@@ -1,75 +1,74 @@
-# Tonic UI：CDN 優先與 Local Fallback 架構
+# Tonic UI：CDN 優先與分組 Local Fallback
 
 日期：2026-10-08  
-範圍：Tonic UI 使用公開 esm.sh，應用預設以 Vite 或 Webpack 建置。本頁只記錄這個方案的選擇方式；不重複通用的依賴治理與 Release plan。
+範圍：Tonic UI 使用公開 esm.sh，應用以 Vite 或 Webpack 建置。本頁只記錄配送與啟動期選擇，不建立另一份通用 Release plan。
 
-> 文件入口：[Tonic UI CDN-first 架構](ESM-CDN-Architecture) · [Vite／Webpack 設定與部署](Tonic-UI-Public-ESM-Deployment)
+> 文件入口：[分組 fallback 架構](ESM-CDN-Architecture) · [Vite／Webpack 設定與獨立 demo](Tonic-UI-Public-ESM-Deployment)
 
 ## 選定方案
 
-同一份應用原始碼、lockfile 與 production 設定，產生兩份 app build：
+**Tonic UI 整組切換；React 與 Emotion 各自維持 CDN-first。** Local Tonic 不能順便打包另一份 React／Emotion。
 
-| 產物 | Tonic UI／React／Emotion 的來源 | 用途 |
+| Runtime family | 包含 | CDN 載入失敗時 |
 |---|---|---|
-| CDN build | 保留 ESM external imports；由固定版本 import map 指向公開 esm.sh | 對應版本已驗證且可載入時，優先使用 |
-| Local build | 從已安裝的 npm dependencies 打包進同源產物 | 沒有對應 CDN release，或 CDN 模組載入失敗時使用 |
+| React | React、React DOM、client 與 JSX runtimes | 只切換這組到同源 vendor build |
+| Emotion | React、styled、cache 等 Emotion packages 及所用 subpaths | 只切換這組到同源 vendor build；沿用已選 React |
+| Tonic UI | 全部所用 `@tonic-ui/*`、internal subpaths 及其啟動依賴圖 | 全部切換到 local Tonic app build；沿用已選 React／Emotion |
 
-Local 是正常 production build，不是另一個 CDN URL。只設 external 不會自動留下可用的 local 副本；兩份產物都要建置與部署。
+任一 Tonic package、internal entry 或遞迴依賴失敗，都不能留下部分 Tonic packages 在 CDN。這是同一個 JavaScript realm 內的 module identity 規則，不是只看版本號相同。
 
-## Tonic UI 配送與選擇
+## 建置與配送
+
+同一份 source、lockfile 與 production 設定產生四組輸出：
+
+- `react/`：多入口 local React／React DOM vendor；共享 chunks，不能逐入口各自打包一份 React。
+- `emotion/`：多入口 local Emotion vendor；React family 保留 external。
+- `tonic-cdn/`：app 與 widget 的 React、Emotion、Tonic imports 都保留 external。
+- `tonic-local/`：app 與 widget 的 Tonic dependencies 打包在共享 local chunks；React、Emotion 仍保留 external。
+
+App 與 widget 是普通 ESM entries，不使用 Module Federation、Wujie 或 MFE server。所有 local chunks、CSS、bootstrap 與 runtime manifest 由既有 static hosting／app server 配送。CDN root URLs 使用這次安裝的 exact package versions，不查詢 `latest`。
 
 ```mermaid
-flowchart LR
-    Source["相同 App Source／Lockfile"]
-    Bundler["Vite 或 Webpack"]
-    CDNBuild["CDN App Build<br/>External imports"]
-    LocalBuild["Local App Build<br/>完整 bundled dependencies"]
-    Registry["公開 npm Registry"]
-    ESM["公開 esm.sh<br/>固定版本 ESM"]
-    Manifest["同源 runtime manifest<br/>配對版本／產物 URL／import map"]
-    Loader["同源 Bootstrap<br/>App mount 前選擇"]
-    Available{"有對應且已驗證的<br/>CDN descriptor？"}
-    App["Mount 選定的 App"]
-    Reload["CDN 載入失敗<br/>重新載入並強制 local"]
-
-    Source --> Bundler
-    Bundler --> CDNBuild
-    Bundler --> LocalBuild
-    Registry --> ESM
-    ESM --> CDNBuild
-    Manifest --> Loader
-    Loader --> Available
-    Available -->|"有，先嘗試 CDN"| CDNBuild
-    Available -->|"沒有，直接 local"| LocalBuild
-    CDNBuild -->|"載入成功"| App
-    CDNBuild -->|"載入失敗／超時"| Reload
-    Reload --> LocalBuild
-    LocalBuild --> App
+flowchart TD
+    Source["App／Widget Source<br/>同一份 Lockfile"] --> Build["Vite 或 Webpack"]
+    Build --> React["Local React Vendor<br/>共享 chunks"]
+    Build --> Emotion["Local Emotion Vendor<br/>React external"]
+    Build --> TonicCDN["CDN Tonic App／Widget<br/>三組 runtime external"]
+    Build --> TonicLocal["Local Tonic App／Widget<br/>React／Emotion external"]
+    Build --> Manifest["同源 Runtime Manifest<br/>版本／entry／CSS／group maps"]
+    Manifest --> Loader["Classic Bootstrap<br/>先安裝一張 import map"]
+    Loader --> Probe["依序載入 React → Emotion → Tonic<br/>每組 CDN-first 或已強制 local"]
+    Probe -->|"某組 CDN 失敗／逾時"| Reload["只標記失敗組為 local<br/>重載 demo document，丟棄舊 realm"]
+    Reload --> Loader
+    Probe -->|"全部成功"| App["載入所選 Tonic App／Widget<br/>成功後才 mount"]
 ```
 
-兩份 app build、bootstrap、runtime manifest 由既有產品的 static hosting／app server 配送；不需要自行部署 esm.sh server。
+## 啟動順序與邊界
 
-## 「對應版本存在」的判定
+1. 讀取同源 descriptor。某組沒有可用 CDN descriptor（`cdn: null`），直接選 local。
+2. 合併各組所選 maps；任何重複 specifier 都視為 descriptor 錯誤。在第一次 module import 前安裝一次 import map。
+3. 依序 probe React、Emotion、全部所用 Tonic entries。Emotion 使用已選 React；Tonic 使用已選 React／Emotion。
+4. 某組 CDN import 失敗或超時：保留錯誤，用 `__local=group` 重載同一頁；其他組仍 CDN-first。多組失敗時累積標記。
+5. Native imports 不能取消或安全地換綁定。必須丟棄舊 document／realm，不能原地換 import map 然後載入另一份 runtime。
+6. 全部 probes 成功後，載入與 Tonic source 配對的 app／widget 及其 CSS，再呼叫 `mount`。
+7. 已強制 local 的組不再試 CDN；local、app assets、CSS 或 mount 錯誤顯示啟動錯誤，不自動切回 CDN。
 
-- 以應用 lockfile 對應的 exact versions 配對 CDN map；不得因為某個版本可載入，就自動升級或降級。
-- 發布時確認產品實際使用的 Tonic UI、React、React DOM、Emotion 與 subpaths 可解析，並保存該 app build 的 CDN descriptor。
-- 未驗證、沒有該版本或不符合配對版本時，descriptor 的 `cdn` 設為 `null`；該 app release 仍可使用已驗收的 local build。
-- 只取得 `@tonic-ui/react@版本` 的 HTTP 200 不足以判定可用。Browser 必須成功載入對應 app entry 的實際模組圖；遞迴依賴、CORS 或 module linking 失敗也算 CDN 載入失敗。
-- 預設不在每次頁面載入時查詢 `latest` 或掃描其他版本；browser 只嘗試這次 app release 配對且已核准的 CDN descriptor。
+`__local` 標記只在目前 URL 生效，重新整理會保留它；demo 的 Retry CDN-first 會移除標記。產品 routing 不能丟掉 bootstrap 參數。每組最多切換一次，最多三次 fallback 重載；不是背景重試迴圈。
 
-## Fallback 邊界
+## 「CDN 可用」與版本邊界
 
-1. 沒有 CDN descriptor：直接載入 local，不發送 CDN module requests。
-2. 有 descriptor：先安裝 import map，再載入 CDN-mode app entry；成功後才 mount app。
-3. CDN 模組載入失敗或超出載入時間：保留錯誤，使用 `__runtime=local` 重新載入同一頁面，再載入完整 local app。
-4. 已強制 local 的頁面不再嘗試 CDN，避免重載循環；再次開啟沒有此參數的 URL 才恢復 CDN-first。產品 route 必須保留這個 bootstrap 參數。
-5. Local 產物失敗：顯示啟動錯誤，不再切回 CDN。
-6. App mount／執行期錯誤：不當成 CDN 不存在，不做自動 fallback。
+- HTTP 200 不足以判定可用。Browser 必須完成實際 module graph 的下載、linking 與 evaluation；CORS、subpath 或遞迴依賴錯誤也會使所屬組失敗。
+- 示範的 8 秒 budget 是每組的啟動時間限制。公開 esm.sh 冷建置或無快取 waterfall 可能超時；這時該組選 local 是預期行為，不代表版本不存在。
+- 固定 root versions 不等於 lock 完整遞迴依賴圖。示範使用 selective external；不是 production graph audit 或完整產品驗收。
+- 本地 workspace 修改不會自動出現在公開 esm.sh。CDN/local 一致性仍須由既有 package release 與 app 驗收流程確認。
+- 已快取 CDN modules 即使網路中斷仍可能成功。驗證真實故障時須停用 browser cache。
 
-Fallback 是整份 app 的切換，不是逐套件替換 React／Emotion／Tonic UI。不在同一 document 中更換已生效的 import map，也不在 app mount 後自動混載兩組 runtime。CDN 預載不在 bootstrap 決定之前執行。
+## 獨立 docs demo
 
-重新載入會丟失尚未持久化的頁面狀態。因此本例只處理啟動期的模組載入；後續 lazy route 若需要同樣的 fallback，必須在該 route 的 loading boundary 明確處理、保留必要狀態，再進行整頁切換。本例不宣稱已涵蓋所有懶載入路徑。
+`packages/react-docs/demos/cdn-runtime/` 提供專用 `yarn build:cdn-runtime`，輸出到 `public/demos/cdn-runtime/`。展示頁位於 **Getting Started → CDN-first runtime**。
 
-## 建置與操作文件
+Docs 的 iframe 只隔離文件網站自己的 React runtime。Demo 本身可獨立開啟，不依賴 MFE。App 與另一個 ESM widget 共享 React hooks、Tonic provider/theme 及 Emotion 樣式；故障選單可展示各組 fallback。
 
-[Vite／Webpack 設定與部署](Tonic-UI-Public-ESM-Deployment)包含兩份 build 的設定、manifest 產生方式、bootstrap 範例與實際 smoke 結果。通用的版本治理、發布審批與完整產品驗收沿用既有流程，不在本頁建立另一套重複 plan。
+重新載入會丟失未持久化狀態。本例處理列出的啟動 module inventory，不涵蓋任意後續 lazy imports／執行期 exceptions；不要在 mount 後隱藏 app bug 或自動混載另一組 runtime。
+
+[Vite／Webpack 設定與獨立 demo](Tonic-UI-Public-ESM-Deployment)記錄具體設定、descriptor、操作命令與已觀察的驗證結果。
