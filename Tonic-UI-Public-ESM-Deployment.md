@@ -1,9 +1,9 @@
 # Tonic UI：公開 esm.sh 設定、建置與部署
 
 日期：2026-10-08  
-本方案使用公開 npm／esm.sh，不部署自架 server、不需要 JFrog credential。
+本方案使用公開 npm／esm.sh，不部署自架 server，也不需要私有 registry credential。
 
-> 文件入口：[共用架構與 release plan](https://github.com/trendmicro-frontend/tonic-ui/wiki/ESM-CDN-Architecture) · [Tonic UI 公開 CDN 部署](https://github.com/trendmicro-frontend/tonic-ui/wiki/Tonic-UI-Public-ESM-Deployment) · [Tonic One 自架部署](https://github.com/trendmicro-frontend/tonic-ui/wiki/Tonic-One-Self-Hosted-ESM-Deployment)
+> 文件入口：[Tonic UI 架構與 release plan](https://github.com/trendmicro-frontend/tonic-ui/wiki/ESM-CDN-Architecture) · [Tonic UI 公開 CDN 部署](https://github.com/trendmicro-frontend/tonic-ui/wiki/Tonic-UI-Public-ESM-Deployment)
 
 ### Tonic UI：公開 esm.sh
 
@@ -39,7 +39,7 @@ flowchart LR
 
 - 所有共用 browser modules 都指向選定的公開 `https://esm.sh` URLs；同頁面不要再引入另一組 React。
 - App HTML 的 CSP 允許需要的 ESM CDN 與 inline import map，採既有 nonce／hash policy；Emotion styles 使用核准的 nonce／style policy，不為了測試任意放寬整站 CSP。
-- Map 由 app build／template 嵌入，沒有 credential，也不需 JFrog。
+- Map 由 app build／template 嵌入，不含 credential。
 - 固定 target 與 build mode；不以 `latest` 作 production entry。可預連線 CDN，但以實際 waterfall 決定 preload，不一次下載全部 optional packages。
 - Public origin 掛掉時，不自動切另一個 CDN hostname；不同 origin 會改變 identity。受控可用性要求高時，經重新驗證的另一份 release 切換，不以 runtime fallback 隱藏問題。
 
@@ -110,7 +110,7 @@ flowchart LR
 在保存 HTML 的目錄啟動靜態 server；Python 需已安裝：
 
 ```bash
-rtk python3 -m http.server 4173 --bind 127.0.0.1
+python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
 開啟 `http://127.0.0.1:4173/`。驗收：按鈕初始顯示 `Clicked 0 times`；每次點擊加一；Console 無 module resolution 或 invalid hook call 錯誤；Emotion style 已注入。
@@ -133,7 +133,7 @@ rtk python3 -m http.server 4173 --bind 127.0.0.1
 HTTP 建置探測可另外執行：
 
 ```bash
-rtk curl --fail --show-error --silent --max-time 120 -i \
+curl --fail --show-error --silent --max-time 120 -i \
   'https://esm.sh/@tonic-ui/react@3.0.0-alpha.1?target=es2022&external=react,react-dom,@emotion/react,@emotion/styled'
 ```
 
@@ -144,10 +144,10 @@ HTTP 200 不是 UI 驗收。還需追蹤 wrapper 的 imports 與實際 module gr
 直接使用已發布版本時可跳過此節。需要修改套件時，在 Tonic UI repository 根目錄執行：
 
 ```bash
-rtk yarn install --immutable
-rtk yarn build-public
-rtk yarn lint
-rtk yarn test
+yarn install --immutable
+yarn build-public
+yarn lint
+yarn test
 ```
 
 環境需已有 repository 指定的 Yarn 4.17.1 與相容 Node。`build-public` 使用現有 Lerna 流程建置非 private workspaces；`lint`／`test` 依現有 root scripts 執行。
